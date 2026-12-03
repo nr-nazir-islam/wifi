@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NR WiFi Sensing TV</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#080e1b;color:#eaf2ff;font:16px Arial,sans-serif}
+header{padding:18px 24px;background:#101b30;border-bottom:1px solid #263958;display:flex;justify-content:space-between;align-items:center}
+h1{font-size:22px;margin:0}small{color:#9bb0d0}.wrap{padding:18px;display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,1fr);gap:16px}
+.panel{background:#101b30;border:1px solid #263958;border-radius:16px;padding:18px}.radar{height:min(65vh,600px);min-height:350px;position:relative;overflow:hidden;background:radial-gradient(circle,#162b47 1px,transparent 1px);background-size:24px 24px;border-radius:12px}
+.room{position:absolute;inset:8%;border:2px solid #56749d;border-radius:8px;background:linear-gradient(90deg,transparent 49.8%,#29415f 50%,transparent 50.2%),linear-gradient(transparent 49.8%,#29415f 50%,transparent 50.2%)}
+.blip{position:absolute;width:18px;height:18px;border-radius:50%;background:#56d6ff;box-shadow:0 0 18px 8px #38bdf855;left:50%;top:50%;transform:translate(-50%,-50%);transition:all .7s}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:10px}.metric{background:#172640;border-radius:12px;padding:14px}.value{font-size:28px;font-weight:bold;margin-top:8px}
+.bar{height:12px;background:#263958;border-radius:9px;overflow:hidden;margin-top:12px}.fill{height:100%;width:0;background:#56d6ff;transition:width .4s}
+.status{padding:8px 10px;border-radius:8px;background:#1d3453;display:inline-block}.warn{color:#ffd28a;line-height:1.5}
+@media(max-width:800px){.wrap{grid-template-columns:1fr}header{align-items:flex-start;gap:8px;flex-direction:column}}
+</style></head><body>
+<header><div><h1>NR WiFi Sensing</h1><small>Phone-to-TV local dashboard · V1</small></div><span class="status" id="conn">Connecting…</span></header>
+<div class="wrap"><section class="panel"><h2>Room signal view</h2><div class="radar"><div class="room"></div><div class="blip" id="blip"></div></div><small>Illustrative signal indicator — not a measured object position.</small></section>
+<aside class="panel"><h2>Live measurements</h2><div class="metrics">
+<div class="metric"><small>Wi-Fi RSSI</small><div class="value" id="rssi">--</div><small>dBm</small></div>
+<div class="metric"><small>Signal quality</small><div class="value" id="quality">--</div></div>
+<div class="metric"><small>Signal change</small><div class="value" id="change">--</div></div>
+<div class="metric"><small>Samples</small><div class="value" id="samples">0</div></div></div>
+<h3>Signal variation</h3><div class="bar"><div class="fill" id="fill"></div></div><p id="classification">Waiting for phone data…</p>
+<p class="warn">Important: This V1 reads the phone's connected Wi-Fi RSSI. It cannot measure centimetres/inches, identify object size, count people, or locate someone on a true 2D map. The radar dot is illustrative, not a real track.</p>
+<small id="updated">No data yet</small></aside></div>
+<script>
+let previous=null, samples=0, history=[];
+async function tick(){try{const r=await fetch('/api/status',{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);const d=await r.json();document.getElementById('conn').textContent='Phone connected';document.getElementById('rssi').textContent=d.rssi;document.getElementById('quality').textContent=d.signal;
+let delta=previous===null?0:Math.abs(d.rssi-previous);previous=d.rssi;samples++;history.push(delta);if(history.length>20)history.shift();let avg=history.reduce((a,b)=>a+b,0)/history.length;
+document.getElementById('change').textContent=avg.toFixed(1)+' dB';document.getElementById('samples').textContent=samples;
+let level=Math.min(100,avg*18);document.getElementById('fill').style.width=level+'%';
+document.getElementById('classification').textContent=avg<1?'Low signal variation':avg<3?'Moderate signal variation':'High signal variation';
+document.getElementById('updated').textContent='Updated: '+new Date(d.timestamp).toLocaleTimeString();
+}catch(e){document.getElementById('conn').textContent='Phone not reachable';document.getElementById('classification').textContent='Open the app on the phone and connect both devices to the same Wi-Fi.'}}
+setInterval(tick,1500);tick();
+</script></body></html>
